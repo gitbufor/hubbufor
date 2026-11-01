@@ -41,7 +41,7 @@
     .divider-header::before, .divider-header::after { content: ''; width: 36px; height: 2px; background: var(--g-main); border-radius: 2px; opacity: .5; }
     .divider-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--g-dark); }
 
-    /* ── HERO: ZEGAR (zielona połowa) + MINUTNIK (biała połowa) ── */
+    /* ── HERO ── */
     .hero {
       width: 100%; max-width: 960px;
       background: var(--white);
@@ -68,7 +68,6 @@
       background: var(--g-main); opacity: .35;
     }
 
-    /* cyfry zegara i minutnika */
     .clock-time, .ring .digits {
       font-weight: 900;
       letter-spacing: .03em;
@@ -81,7 +80,6 @@
     .clock-time .sep { animation: blink 1s step-end infinite; color: var(--grey); }
     @keyframes blink { 50% { opacity: .25; } }
 
-    /* wspólny styl małych napisów: data i etykieta */
     .clock-date, .timer-label {
       font-size: var(--small-size);
       font-weight: 900;
@@ -93,7 +91,6 @@
     .clock-date  { color: var(--grey); }
     .timer-label { color: var(--g-main); }
 
-    /* pierścień + przyciski − / + */
     .timer-dial { display: flex; align-items: center; justify-content: center; gap: .8rem; }
     .ring { position: relative; width: var(--ring-size); height: var(--ring-size); flex-shrink: 0; }
     .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -140,6 +137,34 @@
     .t-start:hover { background: var(--g-main); border-color: var(--g-main); box-shadow: var(--elev-3); }
     .t-reset { background: var(--white); color: var(--g-dark); }
     .t-reset:hover { background: var(--grey); }
+
+    /* 👇 WŁASNY DŹWIĘK — style widgetu */
+    .sound-picker {
+      display: flex; align-items: center; gap: .5rem;
+      width: 100%; max-width: 360px;
+      background: var(--grey); border-radius: 12px;
+      padding: .45rem .75rem;
+      font-size: .72rem; font-weight: 700; letter-spacing: .06em;
+      color: var(--g-dark);
+    }
+    .sound-picker label {
+      cursor: pointer; display: flex; align-items: center; gap: .4rem;
+      flex: 1; overflow: hidden;
+    }
+    .sound-picker .sound-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-weight: 400; color: var(--g-main);
+    }
+    .sound-picker input[type="file"] { display: none; }
+    .sound-clear {
+      background: none; border: none; cursor: pointer;
+      color: var(--g-dark); font-size: 1rem; line-height: 1;
+      padding: 0 2px; opacity: .5; transition: opacity .2s;
+      display: none;
+    }
+    .sound-clear.visible { display: block; }
+    .sound-clear:hover { opacity: 1; }
+    /* 👆 koniec styli własnego dźwięku */
 
     @media (max-width: 720px) {
       .hero { grid-template-columns: 1fr; max-width: 460px; }
@@ -247,6 +272,17 @@
         <button class="t-btn t-start" id="btn-timer-startstop" onclick="timerToggle()">▶ Start</button>
         <button class="t-btn t-reset" onclick="timerReset()">↺ Reset</button>
       </div>
+
+      <!-- 👇 WŁASNY DŹWIĘK — widget wgrywania pliku audio (MP3/WAV/OGG) -->
+      <div class="sound-picker" title="Wgraj własny dźwięk alarmu (MP3, WAV, OGG)">
+        <label for="sound-file">
+          🔔 <span class="sound-name" id="sound-name">domyślny dźwięk</span>
+        </label>
+        <input type="file" id="sound-file" accept="audio/*">
+        <button class="sound-clear" id="sound-clear" title="Usuń własny dźwięk" onclick="soundClear()">✕</button>
+      </div>
+      <!-- 👆 koniec widgetu własnego dźwięku -->
+
     </div>
   </section>
 
@@ -268,7 +304,7 @@
     </div>
   </div>
 
-  <!-- NARZĘDZIA (przeniesione pod Informacyjne) -->
+  <!-- NARZĘDZIA -->
   <div class="section">
     <div class="section-label"><div class="dot"></div><span>Narzędzia</span></div>
     <div class="grid" id="grid-tools">
@@ -337,24 +373,21 @@
     /* ── ZEGAR ── */
     const DAYS_PL = ['Niedziela','Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota'];
     const pad2 = n => String(n).padStart(2, '0');
-
     function tickClock() {
       const now = new Date();
       document.getElementById('clock-time').innerHTML =
         pad2(now.getHours()) + '<span class="sep">:</span>' +
         pad2(now.getMinutes()) + '<span class="sep">:</span>' +
         pad2(now.getSeconds());
-      /* format daty: D/M/RR — np. Piątek, 2/10/26 */
       document.getElementById('clock-date').textContent =
         DAYS_PL[now.getDay()] + ', ' +
         now.getDate() + '/' + (now.getMonth() + 1) + '/' + String(now.getFullYear()).slice(-2);
     }
     tickClock(); setInterval(tickClock, 1000);
 
-    /* ── MINUTNIK (−/+ co 1 minutę; zakres i wartość domyślną zmienisz poniżej) ── */
+    /* ── MINUTNIK ── */
     const MIN_MINUTES = 1, MAX_MINUTES = 60, DEFAULT_MINUTES = 5;
     const CIRC = 339.292;
-
     let savedMin = parseInt(localStorage.getItem('timer-minutes'), 10);
     let timerMinutes = (savedMin >= MIN_MINUTES && savedMin <= MAX_MINUTES) ? savedMin : DEFAULT_MINUTES;
     let timerTotal = timerMinutes * 60;
@@ -368,17 +401,60 @@
     const elMinus   = document.getElementById('btn-minus');
     const elPlus    = document.getElementById('btn-plus');
 
-    function renderTimer() {
-      elDisplay.textContent = pad2(Math.floor(timerLeft / 60)) + ':' + pad2(timerLeft % 60);
-      elLabel.textContent = 'Minutnik · ' + timerMinutes + ' min';
-      elBar.style.strokeDashoffset = CIRC * (1 - timerLeft / timerTotal);
-      elRing.classList.toggle('done', timerLeft === 0);
-      elMinus.disabled = timerRunning || timerMinutes <= MIN_MINUTES;
-      elPlus.disabled  = timerRunning || timerMinutes >= MAX_MINUTES;
+    /* 👇 WŁASNY DŹWIĘK — zmienne i logika */
+    let customAudioBuffer = null;   // załadowany AudioBuffer z pliku użytkownika
+    let audioCtx = null;            // wspólny AudioContext (tworzony lazy)
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
     }
+
+    // Wgranie pliku przez <input type="file" id="sound-file">
+    document.getElementById('sound-file').addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        getAudioCtx().decodeAudioData(e.target.result, buf => {
+          customAudioBuffer = buf;
+          document.getElementById('sound-name').textContent = file.name;
+          document.getElementById('sound-clear').classList.add('visible');
+        }, () => alert('Nie udało się wczytać pliku audio.'));
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Kliknięcie w 🔔 / nazwę pliku otwiera selektor pliku
+    document.querySelector('.sound-picker label').addEventListener('click', () => {
+      document.getElementById('sound-file').click();
+    });
+
+    // Przycisk ✕ — usuwa własny dźwięk i wraca do domyślnego beep()
+    function soundClear() {
+      customAudioBuffer = null;
+      document.getElementById('sound-file').value = '';
+      document.getElementById('sound-name').textContent = 'domyślny dźwięk';
+      document.getElementById('sound-clear').classList.remove('visible');
+    }
+
+    // Odtwórz własny dźwięk ALBO wbudowany beep()
+    function playAlarm() {
+      if (customAudioBuffer) {
+        const ctx = getAudioCtx();
+        const src = ctx.createBufferSource();
+        src.buffer = customAudioBuffer;
+        src.connect(ctx.destination);
+        src.start();
+      } else {
+        beep();
+      }
+    }
+    /* 👆 koniec logiki własnego dźwięku */
+
     function beep() {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = getAudioCtx();
         [0, 0.3, 0.6].forEach(t => {
           const o = ctx.createOscillator(), g = ctx.createGain();
           o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
@@ -386,6 +462,15 @@
           o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
         });
       } catch (e) {}
+    }
+
+    function renderTimer() {
+      elDisplay.textContent = pad2(Math.floor(timerLeft / 60)) + ':' + pad2(timerLeft % 60);
+      elLabel.textContent = 'Minutnik · ' + timerMinutes + ' min';
+      elBar.style.strokeDashoffset = CIRC * (1 - timerLeft / timerTotal);
+      elRing.classList.toggle('done', timerLeft === 0);
+      elMinus.disabled = timerRunning || timerMinutes <= MIN_MINUTES;
+      elPlus.disabled  = timerRunning || timerMinutes >= MAX_MINUTES;
     }
     function timerStop() {
       timerRunning = false; clearInterval(timerInterval);
@@ -399,7 +484,11 @@
       elBtn.textContent = '⏸ Pauza';
       timerInterval = setInterval(() => {
         timerLeft--;
-        if (timerLeft <= 0) { timerLeft = 0; timerStop(); elBtn.textContent = '▶ Start'; beep(); return; }
+        if (timerLeft <= 0) {
+          timerLeft = 0; timerStop(); elBtn.textContent = '▶ Start';
+          playAlarm(); /* 👈 zmienione z beep() na playAlarm() */
+          return;
+        }
         renderTimer();
       }, 1000);
       renderTimer();
